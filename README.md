@@ -1,62 +1,89 @@
-# Research Desk · 科研手账
+# Research Desk · 科研手账（PWA 原型）
 
-A small, local-first research notebook for reading papers, logging experiments, and recording research decisions.
+A local-first, offline-capable research notebook for reading papers, logging experiments, and recording research decisions — upgraded incrementally from v1.0 into an installable **Progressive Web App (PWA)**.
 
-**No account, no API key, no install, no backend.** The interface is currently in Simplified Chinese. All records start empty.
+**No account, no backend, no API key, no build step.** This is an installable Web App (PWA), **not** a native APK/IPA installer.
 
-## Quick start / 快速开始
+---
 
-1. Download `index.html` and open it in a modern browser (Chrome, Edge, Firefox, or Safari).
-2. Add a paper, an experiment, or a research decision.
-3. Save a JSON backup from the backup screen before clearing browser data or switching devices.
+## What's new in the PWA prototype
 
-直接下载 `index.html` 后双击打开即可。无需部署服务器。
+- **Web App Manifest** (`manifest.webmanifest`) with relative `id`, `start_url`, `scope`, `display: "standalone"`, and programmatically generated original icons (`192×192`, `512×512`, `maskable` variants, and `180×180` Apple touch icon).
+- **Strict-allowlist Service Worker** (`sw.js`):
+  - Precaches only the 8 same-origin static shell files (`./`, `./index.html`, `./manifest.webmanifest`, and `./icons/*.png`).
+  - Never caches external literature URLs, non-GET requests, query-string URLs, or user records.
+  - Cache names include the exact registration scope and version. Activation deletes only older caches in that namespace, never sibling scopes.
+  - Safe update flow: precaches a new version from the server; it never automatically calls skipWaiting or reloads any page. Explicit activation is blocked during an edit or storage failure. Save all windows and export a backup, then refresh manually. Increment CACHE_VERSION when changing assets.
+- **Clear install & environment guidance**:
+  - Detects `file://`, insecure HTTP, `localhost`/`127.0.0.1`, HTTPS, `beforeinstallprompt`, iOS Safari manual install, and standalone mode.
+- **Full v1.0 data-model compatibility**:
+  - Keeps `localStorage` key `research-desk-v1` and `schema: 1` unchanged, along with all v1.0 validation, tombstone deletion, undo, corrupt-storage preservation, and CSV/JSON/Markdown export protections.
 
-## Features
+---
 
-- **Paper reading:** original paper link, authors, tags, reading status, evidence-verification level, notes and next questions.
-- **Experiment log:** model, dataset/hash, split, evaluation definition, seed, input size, batch, epochs, thresholds, metrics, runtime, artifacts and hypothesis.
-- **Paired comparisons:** descriptive percentage-point differences, missing-field and unfinished-run warnings. No automatic significance claims.
-- **Decision records:** hypothesis, strong baseline, preregistered stop condition, evidence and Go/Hold/No-Go decision.
-- **Local backup:** schema-validated JSON merge using timestamps and deletion markers; recent deletion undo. Malformed existing data is preserved rather than overwritten.
-- **Exports:** JSON, Markdown, UTF-8 CSV (with spreadsheet formula-prefix protections).
-- Responsive dark interface, labeled forms and keyboard-accessible native dialogs.
+## Local loopback testing / 本地回环验证
 
-## Data model / 数据安全
+Browsers **do not** allow Service Worker registration or PWA installation over `file://`. To test the PWA locally on your own machine (`127.0.0.1` / `localhost` is treated as a secure context):
 
-Records are stored in this browser's `localStorage` under the application key `research-desk-v1`. Data is not encrypted and is not automatically synchronized. If storage is unavailable or full, the app warns you and keeps changes only in the current session until exported. Clearing browser storage, opening a different local file path or changing browsers can affect access to records. Regularly export JSON; don't use this notebook as your only copy of irreplaceable data.
+Using Python 3:
+```sh
+python -m http.server 8000 --bind 127.0.0.1
+```
 
-Import merges records by ID and modification time, retains unrelated records and respects timestamped deletion markers. This is not a conflict-free database; prefer one active editing tab and keep backups. An invalid saved payload is left unchanged and can be downloaded as original recovery text.
+Then open `http://127.0.0.1:8000/` in Chrome or Edge:
+1. Open DevTools → Application → Manifest & Service Workers to confirm `manifest.webmanifest` and `sw.js` (scope `./`) are registered.
+2. Test the "安装到设备" button (or address-bar install icon).
+3. Toggle DevTools Network → Offline and reload to verify the app shell opens offline.
 
-The application has no external scripts, trackers or background URLs. It opens literature links only when you click them. Do not put credentials or secrets in research notes.
+---
 
-本工具不自动判断论文创新性，也不自动选择最佳模型；指标对比是描述性结果，不代表统计显著性。
+## Subsequent GitHub Pages verification / 后续 GitHub Pages 验证
+
+Because `manifest.webmanifest` and `sw.js` use strictly relative paths (`./`, `./index.html`, `./icons/...`), the prototype is designed to work under a GitHub Pages subpath such as `https://<user>.github.io/research-desk/` without editing paths:
+
+1. Publish this directory to an independent branch (do not push directly to `main` before review).
+2. Only if you choose to deploy, enable GitHub Pages (HTTPS) and open the published HTTPS URL.
+3. Verify manifest icons, scoped SW registration (`scope: https://<user>.github.io/research-desk/`), offline reload, and update banner on a version bump.
+4. **Hardware verification note**: Real-device testing on physical **iPhone (iOS Safari)** and **Android (Chrome/Edge)** has **NOT** been performed yet and must be checked after HTTPS deployment.
+
+---
+
+## Origin isolation & iOS storage risk / 数据源隔离与 iOS 存储风险
+
+- **Same-origin boundary**: Paths on the same origin share localStorage; use a dedicated trusted origin where possible. This app does not encrypt records. **No automatic cross-origin migration**: Opening `index.html` via `file://`, `http://127.0.0.1:8000/`, and `https://<user>.github.io/research-desk/` uses **three separate browser origins**. `localStorage` is strictly isolated per origin and will not migrate automatically. To move records between the single-file version and the PWA, use **下载 JSON** in the old version and **选择 JSON 备份（增量导入）** in the new version.
+- **iOS WebKit storage eviction**: In standard iOS Safari browser tabs, script-writable storage (`localStorage`, Cache API) can be cleared after 7 days of inactivity under WebKit ITP. Installing the app to the Home Screen (`display: "standalone"`) exempts it from the 7-day Safari tab cap, but storage can still be evicted under OS disk pressure or app removal. **Export JSON backups regularly.**
+
+---
 
 ## Development and tests
 
-The app is one self-contained HTML file. No external dependencies.
-
 With Node.js 18+ installed:
-
 ```sh
 node --test test.cjs
 ```
 
-Tests cover schema and input validation, HTTPS URL restrictions, escape logic, difference calculations, deletion restoration, backup merge, corrupted and full storage, JSON/CSV/Markdown generation, plus form/compare flows with a deliberately mocked DOM and storage. They are not a real browser compatibility test.
+The test suite preserves all 12 v1.0 core data-integrity tests and adds 8 PWA tests covering manifest schema, PNG dimensions, CSP & key preservation, SW strict allowlist, scope-specific cache isolation, non-destructive update flow, and install-state detection. All 20 passed (Node unit tests and mocked DOM/SW). A real desktop browser smoke test also saved a synthetic paper, stopped the loopback server, reloaded the cached app, confirmed the saved record, and removed the test entry. Actual device installation, mobile layout, HTTPS deployment, and browser update-version transition remain unverified.
 
-Manual test checklist:
-- Add/edit a paper; filter it by title/status.
-- Create two clearly labeled test experiments with different mAP values. Check percentage-point changes, missing configuration and unfinished status warnings.
-- Delete one test record, undo immediately, reload, then check persistence.
-- Export a JSON backup, import it, and verify no duplicates; export CSV and Markdown.
-- Resize the browser and verify navigation, form layout and keyboard focus.
-- Backup before browser-data changes.
+Icons can be reproduced deterministically without external dependencies via:
+```sh
+python3 scripts/generate_icons.py
+```
 
 ## License
 
 MIT. See [LICENSE](LICENSE).
 
+## Features and data safety
+
+- Paper reading: original links, reading progress, evidence level, notes.
+- Experiment log: model, dataset/hash, split, evaluation definition, seed, thresholds, metrics, runtime, hypothesis.
+- Comparisons: descriptive percentage-point differences, missing-field warnings, no automatic significance claim.
+- Decisions: hypotheses, strong baselines, stop rules, evidence, Go/Hold/No-Go.
+- JSON backup merge and timestamped deletion markers; recent deletion undo; malformed existing storage is preserved.
+- Records are not encrypted or automatically synchronized. If storage is full, changes may remain only in memory. Export backups before closing, changing origins or clearing browser data. Prefer one active editing window. Do not use this notebook as the only copy of irreplaceable data.
+
+Initial v1.0 single-file mode remains supported: open index.html directly. Installation and service worker caching require a secure origin.
+
 ## AI assistance
 
-This application was developed with AI assistance and reviewed for common data-integrity and input-handling issues. It is a lightweight experimental tool, not a validated clinical or enterprise information system.
-
+Developed and reviewed with AI assistance. This is an experimental local-first tool, not a validated clinical or enterprise information system.
