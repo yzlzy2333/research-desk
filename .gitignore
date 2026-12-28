@@ -1,0 +1,13 @@
+# Browser exports and private records
+*.json
+*.csv
+*.log
+*.zip
+backups/
+exports/
+.env
+.env.*
+node_modules/
+.DS_Store
+Thumbs.db
+
