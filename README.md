@@ -55,6 +55,14 @@ Because `manifest.webmanifest` and `sw.js` use strictly relative paths (`./`, `.
 
 ---
 
+### iPhone / iPad installation: preserve existing notes
+
+Safari and the installed Home Screen web app have separate storage, even at the same URL. Install first, open the app from its icon while online, and then enter or import your notes. If you already entered notes in Safari, export JSON there and import that backup from the Home Screen app. Verify using a disposable note before migrating important records. See [WebKit's storage explanation](https://webkit.org/blog/14787/webkit-features-in-safari-17-2/#web-apps).
+
+**iPhone / iPad 试用**：先在 Safari 添加到主屏幕，再通过图标联网打开、录入一条测试笔记；关闭网络重新打开，确认笔记仍在，然后测试 JSON 导出与导入。Safari 中已有笔记时，先在 Safari 导出 JSON，再从主屏幕应用导入。两者不会自动共享笔记。离线缓存仅覆盖工具界面，不包含链接论文或 PDF，也不提供电脑与手机之间的自动同步。真机尚未验收。
+
+---
+
 ## Development and tests
 
 With Node.js 18+ installed:
